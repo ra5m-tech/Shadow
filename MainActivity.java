@@ -1,0 +1,91 @@
+package com.example.shadowing;
+
+import android.Manifest;
+import android.app.Activity;
+import android.os.Bundle;
+import android.webkit.*;
+import java.util.Scanner;
+import java.util.Locale;
+import java.net.*;
+import org.json.*;
+
+public class MainActivity extends Activity {
+  android.speech.tts.TextToSpeech tts;
+
+  @Override protected void onCreate(Bundle b) {
+    super.onCreate(b);
+    requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 1);
+    tts = new android.speech.tts.TextToSpeech(this, st -> { if (st == 0) tts.setLanguage(Locale.US); });
+    WebView w = new WebView(this);
+    w.getSettings().setJavaScriptEnabled(true);
+    w.getSettings().setDomStorageEnabled(true);
+    w.getSettings().setMediaPlaybackRequiresUserGesture(false);
+    w.setWebChromeClient(new WebChromeClient() {
+      @Override public void onPermissionRequest(PermissionRequest r) { r.grant(r.getResources()); }
+    });
+    w.addJavascriptInterface(new Object() {
+      @JavascriptInterface public void fetch(String id) {
+        new Thread(() -> {
+          String text = "";
+          try { text = captions(id); } catch (Exception e) { android.util.Log.e("captions", "failed", e); }
+          String js = "got(" + JSONObject.quote(text) + ")";
+          w.post(() -> w.evaluateJavascript(js, null));
+        }).start();
+      }
+      @JavascriptInterface public void get(int key, String url) {
+        if (!url.startsWith("https://translate.googleapis.com/") && !url.startsWith("https://api.dictionaryapi.dev/")) return;
+        new Thread(() -> {
+          String text = "";
+          try { text = http(url, null); } catch (Exception e) { android.util.Log.e("get", "failed", e); }
+          String js = "reply(" + key + "," + JSONObject.quote(text) + ")";
+          w.post(() -> w.evaluateJavascript(js, null));
+        }).start();
+      }
+      @JavascriptInterface public void say(String word) { tts.speak(word, 0, null, "w"); }
+    }, "Android");
+    setContentView(w);
+    w.setFitsSystemWindows(true);
+    try (Scanner s = new Scanner(getAssets().open("index.html"), "UTF-8")) {
+      w.loadDataWithBaseURL("https://com.example.shadowing/", s.useDelimiter("\\A").next(), "text/html", "utf-8", null);
+    } catch (Exception e) { throw new RuntimeException(e); }
+  }
+
+  static String http(String url, String body) throws Exception {
+    HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+    c.setConnectTimeout(15000);
+    c.setReadTimeout(15000);
+    c.setRequestProperty("User-Agent", "com.google.android.youtube/20.10.38 (Linux; U; Android 11) gzip");
+    if (body != null) {
+      c.setDoOutput(true);
+      c.setRequestProperty("Content-Type", "application/json");
+      c.getOutputStream().write(body.getBytes("UTF-8"));
+    }
+    try (Scanner s = new Scanner(c.getInputStream(), "UTF-8")) { return s.useDelimiter("\\A").next(); }
+  }
+
+  static String captions(String id) throws Exception {
+    String body = new JSONObject().put("videoId", id).put("context", new JSONObject().put("client",
+        new JSONObject().put("clientName", "ANDROID").put("clientVersion", "20.10.38"))).toString();
+    JSONArray tracks = new JSONObject(http("https://www.youtube.com/youtubei/v1/player", body))
+        .getJSONObject("captions").getJSONObject("playerCaptionsTracklistRenderer").getJSONArray("captionTracks");
+    String url = null;
+    for (int i = 0; i < tracks.length(); i++) {
+      JSONObject t = tracks.getJSONObject(i);
+      if (!t.getString("languageCode").startsWith("en")) continue;
+      if (url == null || !"asr".equals(t.optString("kind"))) url = t.getString("baseUrl");
+    }
+    JSONArray ev = new JSONObject(http(url.replaceAll("&fmt=[^&]*", "") + "&fmt=json3", null)).getJSONArray("events");
+    StringBuilder out = new StringBuilder();
+    for (int i = 0; i < ev.length(); i++) {
+      JSONArray segs = ev.getJSONObject(i).optJSONArray("segs");
+      if (segs == null) continue;
+      StringBuilder line = new StringBuilder();
+      for (int j = 0; j < segs.length(); j++) line.append(segs.getJSONObject(j).optString("utf8"));
+      String t = line.toString().replace('\n', ' ').trim();
+      if (t.isEmpty()) continue;
+      long ms = ev.getJSONObject(i).getLong("tStartMs");
+      out.append(String.format(Locale.US, "%d:%04.1f %s\n", ms / 60000, (ms % 60000) / 1000.0, t));
+    }
+    return out.toString();
+  }
+}

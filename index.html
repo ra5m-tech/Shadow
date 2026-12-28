@@ -1,0 +1,141 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:sans-serif;background:#f3f6fb;color:#14233b;height:100vh;display:flex;flex-direction:column}
+#v{aspect-ratio:16/9;width:100%;background:#000;flex:none}
+#v iframe{width:100%;height:100%}
+.p{padding:8px;display:flex;gap:6px;flex-wrap:wrap}
+input,textarea,select,button{font:inherit;padding:9px;border:1px solid #b8c4da;border-radius:8px;background:#fff;color:inherit}
+input,textarea{flex:1;width:100%;direction:ltr}button{flex:1}button.on{background:#1d4ed8;color:#fff}
+#list{flex:1;overflow:auto;direction:ltr;padding:0 8px}
+#list>div{padding:12px;border-bottom:1px solid #dbe3f0;font-size:19px;line-height:1.5}
+#list>div.on{background:#ffe58a}
+p{margin:0}small{display:block;direction:rtl;color:#47608a;font-size:16px}
+.star{flex:none;padding:2px 10px;font-size:15px}
+.hide p span{background:#9fb0d0;color:transparent}.noar small{display:none}
+#box{position:fixed;inset:auto 0 0;background:#fff;border-top:3px solid #1d4ed8;padding:12px;max-height:70vh;overflow:auto;display:none}
+#box div{padding:8px 0;border-bottom:1px solid #dbe3f0}
+</style></head><body>
+<div id="v"><div id="yt"></div></div>
+<details id="setup" open><summary class="p">إضافة فيديو</summary><div class="p">
+<input id="url" placeholder="YouTube link">
+<textarea id="tx" rows="4" placeholder="يُجلب النص تلقائياً. الصقه هنا فقط إذا فشل الجلب"></textarea>
+<button id="load">ابدأ التدريب</button></div></details>
+<div class="p"><button id="ar">إخفاء الترجمة</button><button id="hide">إخفاء النص</button><button id="words">مفرداتي</button><button id="sents">جملي</button></div>
+<div id="stat" style="text-align:center"></div><div id="list"></div><div id="box"></div>
+<div class="p">
+<button id="prev">السابق</button><button id="play">إعادة الجملة</button><button id="next">التالي</button>
+<button id="loop">تكرار</button><select id="rate"><option value="0.5">0.5x</option><option value="0.75">0.75x</option><option value="1" selected>1x</option></select>
+<button id="rec">سجّل صوتك</button><button id="mine" disabled>اسمع تسجيلك</button></div>
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+const $=id=>document.getElementById(id);
+let pl,ready=false,S=[],i=0,loop=false,active=false,mr,audio;
+const sec=t=>t.replace(',','.').split(':').reduce((a,b)=>a*60+ +b,0);
+function parse(t){
+ const out=[];let c=null;
+ for(let l of t.split('\n')){
+  l=l.trim();
+  const m=l.match(/^((?:\d+:)?\d{1,2}:\d{2}(?:[.,]\d+)?)\s*(.*)$/);
+  if(m){c={s:sec(m[1]),t:m[2].startsWith('-->')?'':m[2]};out.push(c)}
+  else if(c&&l&&!/^\d+$/.test(l))c.t+=(c.t?' ':'')+l;
+ }
+ return out.filter(x=>x.t);
+}
+function show(){[...$('list').children].forEach((d,n)=>d.classList.toggle('on',n==i));$('list').children[i]?.scrollIntoView({block:'center'})}
+function play(n){if(!ready||!S.length)return;i=Math.max(0,Math.min(n,S.length-1));active=true;count(n);pl.seekTo(S[i].s,true);pl.setPlaybackRate(+$('rate').value);pl.playVideo();show()}
+function start(){
+ const id=($('url').value.match(/(?:v=|youtu\.be\/|shorts\/|live\/|embed\/)([\w-]{11})/)||[])[1];
+ S=parse($('tx').value);
+ if(!id||!S.length){alert('أدخل رابطاً صحيحاً ونصاً فيه التوقيت');return}
+ try{localStorage.setItem('last',JSON.stringify([$('url').value,$('tx').value]))}catch(e){}
+ $('list').innerHTML='';
+ S.forEach((x,n)=>{$('list').append(line(x,n))});
+ translate();i=0;ready=false;$('setup').open=false;
+ if(pl)pl.destroy();
+ if(!$('yt'))$('v').innerHTML='<div id="yt"></div>';
+ pl=new YT.Player('yt',{videoId:id,playerVars:{playsinline:1,origin:location.origin},events:{onReady:()=>{ready=true},onError:e=>alert('تعذر تشغيل الفيديو: '+e.data)}});
+}
+setInterval(()=>{
+ if(!ready||!active||!S[i+1])return;
+ if(pl.getCurrentTime()>=S[i+1].s){if(loop)play(i);else{pl.pauseVideo();active=false}}
+},150);
+const vid=()=>($('url').value.match(/(?:v=|youtu\.be\/|shorts\/|live\/|embed\/)([\w-]{11})/)||[])[1];
+let last='';
+window.got=t=>{$('load').disabled=false;$('load').textContent='ابدأ التدريب';if(!t){alert('تعذر جلب النص، الصقه يدوياً');return}$('tx').value=t;start()};
+$('load').onclick=()=>{
+ const id=vid();
+ if(id&&window.Android&&(!$('tx').value.trim()||id!=last)){last=id;$('tx').value='';$('load').disabled=true;$('load').textContent='جارٍ جلب النص…';Android.fetch(id)}else start();
+};
+$('prev').onclick=()=>play(i-1);$('next').onclick=()=>play(i+1);$('play').onclick=()=>play(i);
+$('loop').onclick=()=>{loop=!loop;$('loop').classList.toggle('on',loop)};
+$('rec').onclick=async()=>{
+ if(mr&&mr.state=='recording'){mr.stop();return}
+ try{
+  const st=await navigator.mediaDevices.getUserMedia({audio:true});
+  if(ready)pl.pauseVideo();active=false;
+  const chunks=[];mr=new MediaRecorder(st);
+  mr.ondataavailable=e=>chunks.push(e.data);
+  mr.onstop=()=>{st.getTracks().forEach(t=>t.stop());audio=new Audio(URL.createObjectURL(new Blob(chunks,{type:mr.mimeType})));$('mine').disabled=false;$('rec').textContent='سجّل صوتك';$('rec').classList.remove('on')};
+  mr.start();$('rec').textContent='أوقف التسجيل';$('rec').classList.add('on');
+ }catch(e){alert('اسمح للتطبيق باستخدام الميكروفون')}
+};
+$('mine').onclick=()=>audio.play();
+try{const a=JSON.parse(localStorage.getItem('last'));if(a){$('url').value=a[0];$('tx').value=a[1];last=vid()}}catch(e){}
+</script><script>
+const calls={};let key=0;
+window.reply=(k,t)=>{calls[k](t);delete calls[k]};
+const get=u=>new Promise(r=>{if(!window.Android)return r('');calls[++key]=r;Android.get(key,u)});
+const tr=async t=>{try{return JSON.parse(await get('https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=ar&dt=t&q='+encodeURIComponent(t)))[0].map(x=>x[0]).join('')}catch(e){return ''}};
+const load=k=>{try{return JSON.parse(localStorage.getItem(k))||[]}catch(e){return []}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){alert('تعذر الحفظ')}};
+const el=(tag,text)=>{const e=document.createElement(tag);if(text)e.textContent=text;return e};
+function add(k,item){const a=load(k);if(!a.some(x=>x.en==item.en)){a.unshift(item);save(k,a)}}
+function line(x,n){
+ const d=el('div'),p=el('p'),s=el('small'),b=el('button','حفظ الجملة');
+ x.t.split(/\s+/).forEach(w=>{const sp=el('span',w);sp.onclick=e=>{e.stopPropagation();word(w,x.t)};p.append(sp,' ')});
+ b.className='star';b.onclick=e=>{e.stopPropagation();add('sents',{en:x.t,ar:s.textContent});b.textContent='محفوظة'};
+ d.onclick=()=>play(n);d.append(p,s,b);return d;
+}
+async function translate(){
+ const list=S,rows=[...$('list').children];
+ for(let a=0,b;a<list.length;a=b){
+  let q='';for(b=a;b<list.length&&(b==a||q.length+list[b].t.length<1200);b++)q+=list[b].t+'\n';
+  const out=(await tr(q.trim())).split('\n');
+  if(list!==S)return;
+  for(let j=a;j<b;j++)rows[j].querySelector('small').textContent=out[j-a]||'';
+ }
+}
+function open_(){const x=$('box');x.textContent='';x.style.display='block';const c=el('button','إغلاق');c.onclick=()=>x.style.display='none';x.append(c);return x}
+async function word(raw,sentence){
+ const w=raw.toLowerCase().replace(/[’]/g,"'").replace(/^[^a-z]+|[^a-z]+$/g,'');if(!w)return;
+ if(ready)pl.pauseVideo();active=false;
+ const x=open_(),h=el('h2',w),info=el('p','جارٍ البحث…'),say=el('button','استمع'),keep=el('button','حفظ الكلمة');
+ h.dir='ltr';say.onclick=()=>window.Android&&Android.say(w);keep.disabled=true;x.append(h,info,say,keep);
+ const [ar,dic]=await Promise.all([tr(w),get('https://api.dictionaryapi.dev/api/v2/entries/en/'+encodeURIComponent(w))]);
+ let ipa='',def='';
+ try{const e=JSON.parse(dic)[0];ipa=e.phonetic||(e.phonetics.find(p=>p.text)||{}).text||'';def=e.meanings[0].definitions[0].definition}catch(e){}
+ info.textContent=[ar||'لا توجد ترجمة',ipa||'IPA غير متوفر',def].join('\n');info.style.whiteSpace='pre-line';
+ keep.disabled=false;keep.onclick=()=>{add('words',{en:w,ar,ipa,ex:sentence});keep.textContent='محفوظة'};
+}
+function saved(k){
+ const x=open_(),a=load(k);
+ if(!a.length)x.append(el('p','لا يوجد شيء محفوظ بعد'));
+ a.forEach((it,n)=>{
+  const d=el('div'),en=el('p',it.en+(it.ipa?'  '+it.ipa:'')),ar=el('small',it.ar),say=el('button','استمع'),show=el('button','أظهر المعنى'),del=el('button','حذف');
+  en.dir='ltr';ar.style.display='none';d.append(en,ar);
+  if(it.ex){const ex=el('p',it.ex);ex.dir='ltr';ex.style.opacity=.7;d.append(ex)}
+  say.onclick=()=>window.Android&&Android.say(it.en);show.onclick=()=>ar.style.display='block';
+  del.onclick=()=>{a.splice(n,1);save(k,a);saved(k)};d.append(say,show,del);x.append(d);
+ });
+}
+const today=new Date().toDateString();
+function count(n){
+ let c=load('day');if(c[0]!=today)c=[today,[]];
+ const id=($('url').value+'#'+n);if(!c[1].includes(id))c[1].push(id);
+ save('day',c);$('stat').textContent='جمل تدربت عليها اليوم: '+c[1].length;
+}
+$('words').onclick=()=>saved('words');$('sents').onclick=()=>saved('sents');
+$('ar').onclick=()=>$('ar').textContent=$('list').classList.toggle('noar')?'إظهار الترجمة':'إخفاء الترجمة';
+$('hide').onclick=()=>$('hide').textContent=$('list').classList.toggle('hide')?'إظهار النص':'إخفاء النص';
+</script></body></html>
