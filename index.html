@@ -15,14 +15,20 @@ p{margin:0}small{display:block;direction:rtl;color:#47608a;font-size:16px}
 .hide p span{background:#9fb0d0;color:transparent}.noar small{display:none}
 #box{position:fixed;inset:auto 0 0;background:#fff;border-top:3px solid #1d4ed8;padding:12px;max-height:70vh;overflow:auto;display:none}
 #box div{padding:8px 0;border-bottom:1px solid #dbe3f0}
+body.home>#v,body.home>#list,body.home>.p:not(#tools),body.home>#stat,body.home #ar,body.home #hide,body.home #back{display:none}
+body:not(.home)>#setup,body:not(.home)>#lib{display:none}
+#lib{flex:1;overflow:auto;padding:8px}#lib button{display:block;width:100%;margin-bottom:8px;direction:ltr;text-align:left}
+body.dark{background:#10151f;color:#e6ecf7}
+.dark input,.dark textarea,.dark select,.dark button,.dark #box{background:#1b2333;color:#e6ecf7;border-color:#35425c}
+.dark button.on{background:#2f6bff}.dark small{color:#9db4dd}.dark #list>div{border-color:#263149}.dark #list>div.on{background:#4a3f0f}
 </style></head><body>
 <div id="v"><div id="yt"></div></div>
 <details id="setup" open><summary class="p">إضافة فيديو</summary><div class="p">
 <input id="url" placeholder="YouTube link">
 <textarea id="tx" rows="4" placeholder="يُجلب النص تلقائياً. الصقه هنا فقط إذا فشل الجلب"></textarea>
 <button id="load">ابدأ التدريب</button></div></details>
-<div class="p"><button id="ar">إخفاء الترجمة</button><button id="hide">إخفاء النص</button><button id="words">مفرداتي</button><button id="sents">جملي</button></div>
-<div id="stat" style="text-align:center"></div><div id="list"></div><div id="box"></div>
+<div class="p" id="tools"><button id="theme">الثيم الداكن</button><button id="back">الرئيسية</button><button id="ar">إخفاء الترجمة</button><button id="hide">إخفاء النص</button><button id="words">مفرداتي</button><button id="sents">جملي</button></div>
+<div id="stat" style="text-align:center"></div><div id="lib"></div><div id="list"></div><div id="box"></div>
 <div class="p">
 <button id="prev">السابق</button><button id="play">إعادة الجملة</button><button id="next">التالي</button>
 <button id="loop">تكرار</button><select id="rate"><option value="0.5">0.5x</option><option value="0.75">0.75x</option><option value="1" selected>1x</option></select>
@@ -58,7 +64,7 @@ function start(){
 }
 setInterval(()=>{
  if(!ready||!active||!S[i+1])return;
- if(pl.getCurrentTime()>=S[i+1].s){if(loop)play(i);else{pl.pauseVideo();active=false}}
+ if(pl.getCurrentTime()>=S[i+1].s){if(done+1<reps){done++;play(i)}else{done=0;pl.pauseVideo();active=false}}
 },150);
 const vid=()=>($('url').value.match(/(?:v=|youtu\.be\/|shorts\/|live\/|embed\/)([\w-]{11})/)||[])[1];
 let last='';
@@ -95,7 +101,7 @@ function line(x,n){
  const d=el('div'),p=el('p'),s=el('small'),b=el('button','حفظ الجملة');
  x.t.split(/\s+/).forEach(w=>{const sp=el('span',w);sp.onclick=e=>{e.stopPropagation();word(w,x.t)};p.append(sp,' ')});
  b.className='star';b.onclick=e=>{e.stopPropagation();add('sents',{en:x.t,ar:s.textContent});b.textContent='محفوظة'};
- d.onclick=()=>play(n);d.append(p,s,b);return d;
+ d.onclick=()=>{done=0;play(n)};d.append(p,s,b);return d;
 }
 async function translate(){
  const list=S,rows=[...$('list').children];
@@ -138,4 +144,125 @@ function count(n){
 $('words').onclick=()=>saved('words');$('sents').onclick=()=>saved('sents');
 $('ar').onclick=()=>$('ar').textContent=$('list').classList.toggle('noar')?'إظهار الترجمة':'إخفاء الترجمة';
 $('hide').onclick=()=>$('hide').textContent=$('list').classList.toggle('hide')?'إظهار النص':'إخفاء النص';
+</script><script>
+let cur='',resume=0,tick=0;
+const clock=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+function keep(){
+ if(!cur||!ready)return;
+ const a=load('lib'),v=a.find(x=>x.id==cur);if(!v)return;
+ v.pos=pl.getCurrentTime()||v.pos;v.title=(pl.getVideoData&&pl.getVideoData().title)||v.title;save('lib',a);
+}
+const base=start;
+start=function(){
+ keep();const id=vid(),url=$('url').value,tx=$('tx').value;
+ if(!id||!parse(tx).length)return base();
+ const a=load('lib'),old=a.find(x=>x.id==id)||{pos:0,title:url};
+ save('lib',[{id,url,tx,title:old.title,pos:old.pos},...a.filter(x=>x.id!=id)].slice(0,20));
+ document.body.classList.remove('home');cur='';base();cur=id;resume=old.pos;
+};
+function home(){
+ keep();if(ready)pl.pauseVideo();active=false;
+ document.body.classList.add('home');$('setup').open=true;$('url').value='';$('tx').value='';
+ const box=$('lib');box.textContent='';
+ load('lib').forEach(v=>{
+  const b=el('button',v.title+' ('+clock(v.pos)+')');
+  b.onclick=()=>{$('url').value=v.url;$('tx').value=v.tx;last=v.id;start()};box.append(b);
+ });
+}
+window.back=()=>{
+ if($('box').style.display=='block'){$('box').style.display='none';return true}
+ if(document.body.classList.contains('home'))return false;
+ home();return true;
+};
+setInterval(()=>{
+ if(!ready||document.body.classList.contains('home'))return;
+ if(resume){pl.seekTo(resume,true);pl.playVideo();resume=0;return}
+ if(pl.getPlayerState()!=1)return;
+ if(!active){
+  const t=pl.getCurrentTime();let n=0;while(S[n+1]&&S[n+1].s<=t)n++;
+  if(n!=i){i=n;show()}else $('list').children[n]?.classList.add('on');
+ }
+ if(++tick%12==0)keep();
+},250);
+function theme(d){document.body.classList.toggle('dark',d);$('theme').textContent=d?'الثيم الفاتح':'الثيم الداكن';save('dark',[d])}
+$('theme').onclick=()=>theme(!document.body.classList.contains('dark'));
+$('back').onclick=home;theme(!!load('dark')[0]);home();
+</script><nav id="nav"><button id="n_home"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg>الرئيسية</button><button id="n_words"><svg viewBox="0 0 24 24"><path d="M5 3h14v18H5zM9 8h6M9 12h6"/></svg>المفردات</button><button id="n_sents"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>الجمل</button><button id="n_set"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 17h16M9 4v6M15 14v6"/></svg>الإعدادات</button></nav><div id="bar"><input id="seek" type="range" min="0" value="0"><span id="time"></span><div><button id="bset"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 17h16M9 4v6M15 14v6"/></svg></button><button id="bplay">▶</button><button id="brep">×1</button><button id="bspd">1x</button><button id="bar_">ترجمة</button><button id="btx">نص</button><button id="bipa">IPA</button></div></div>
+<style>
+:root{--bg:#f6f8fc;--card:#fff;--fg:#14233b;--hl:#1d4ed8;--en:22px;--tr:17px;--ip:13px}
+body.dark{--bg:#10151f;--card:#1b2333;--fg:#e6ecf7}body.green{--bg:#22342c;--card:#34473b;--fg:#f3eedc}
+body,body.dark{background:var(--bg);color:var(--fg);height:100dvh}
+button,input,textarea,.dark button,.dark input,.dark textarea,.dark #box{background:var(--card);color:var(--fg);border:0;border-radius:14px}
+#tools,#list+#box+.p,#stat,.star+br{display:none!important}
+#list>div,.dark #list>div{border:0;border-radius:16px;margin:6px 0}
+#list>div.on,.dark #list>div.on{background:var(--card)}
+#list p{font-size:var(--en);display:flex;flex-wrap:wrap;gap:0 8px;align-items:flex-end}
+#list p span{display:inline-flex;flex-direction:column;align-items:center}
+#list p span::before{content:attr(data-ipa);font-size:var(--ip);opacity:.6}
+#list .on p{color:var(--hl)}.noipa p span::before{display:none}
+small,.dark small{font-size:var(--tr);color:var(--fg);opacity:.75}
+#nav,#bar{position:fixed;inset:auto 0 0;background:var(--card);z-index:2}
+#nav{display:none;height:62px}body.home #nav{display:flex}
+#nav button{display:flex;flex-direction:column;align-items:center;font-size:12px;padding:6px}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2}
+#bar{padding:4px 8px}#bar div{display:flex;gap:4px;direction:ltr}#bar button{padding:8px 2px;font-size:14px}#bar button.off{opacity:.4}
+#seek{width:75%;padding:0;direction:ltr}#time{font-size:12px}body.home #bar{display:none}
+body:not(.home) #list{padding-bottom:100px}body.home{padding-bottom:62px}
+#box{top:0;bottom:62px;max-height:none;border:0;z-index:3}body:not(.home) #box{bottom:0}
+#lib button{display:flex;flex-direction:column;gap:4px;padding:6px;font-size:13px}#lib img{width:100%;border-radius:10px}
+#lib.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-content:start}
+#setup summary{font-weight:bold}
+</style>
+<script>
+var reps=1,done=0;
+const st=Object.assign({theme:'light',hl:'#1d4ed8',en:22,tr:17,ip:13,grid:false},load('st')[0]||{});
+function apply(){
+ const b=document.body;b.classList.toggle('dark',st.theme!='light');b.classList.toggle('green',st.theme=='green');
+ for(const k of ['hl','en','tr','ip'])b.style.setProperty('--'+k,k=='hl'?st[k]:st[k]+'px');
+ $('lib').classList.toggle('grid',st.grid);save('st',[st]);
+}
+const home0=home;
+home=function(){
+ home0();$('setup').open=false;$('setup').querySelector('summary').textContent='＋ إضافة مقطع';
+ const box=$('lib'),all=load('lib'),t=el('button',st.grid?'عرض: قائمة':'عرض: شبكة');
+ t.onclick=()=>{st.grid=!st.grid;apply();home()};
+ [...box.children].forEach((b,n)=>{const im=el('img');im.src='https://i.ytimg.com/vi/'+all[n].id+'/mqdefault.jpg';b.prepend(im)});
+ box.prepend(t);
+};
+function settings(){
+ const x=open_();x.append(el('h3','الإعدادات'));
+ const row=(name,key,opts)=>{const d=el('div',name+' '),s=el('select');opts.forEach(([v,l])=>{const o=el('option',l);o.value=v;s.append(o)});s.value=st[key];s.onchange=()=>{st[key]=isNaN(s.value)?s.value:+s.value;apply()};d.append(s);x.append(d)};
+ row('المظهر','theme',[['light','أبيض'],['dark','داكن'],['green','أخضر']]);
+ row('لون التتبع','hl',[['#1d4ed8','أزرق'],['#dc2626','أحمر'],['#d97706','برتقالي'],['#60a5fa','سماوي'],['#16a34a','أخضر']]);
+ const sizes=a=>a.map(n=>[n,n]);
+ row('حجم النص','en',sizes([18,22,26,30]));row('حجم الترجمة','tr',sizes([14,17,20,24]));row('حجم IPA','ip',sizes([11,13,16,19]));
+}
+$('n_home').onclick=()=>{$('box').style.display='none';home()};
+$('n_words').onclick=()=>saved('words');$('n_sents').onclick=()=>saved('sents');$('n_set').onclick=$('bset').onclick=settings;
+$('bplay').onclick=()=>{if(!ready)return;if(pl.getPlayerState()==1)pl.pauseVideo();else{active=false;pl.playVideo()}};
+const cycle=(a,v)=>a[(a.indexOf(v)+1)%a.length];
+$('brep').onclick=()=>{reps=cycle([1,2,3,5,99],reps);done=0;$('brep').textContent=reps==99?'×∞':'×'+reps;if(reps>1)play(i)};
+$('bspd').onclick=()=>{const r=cycle(['0.5','0.75','1','1.25','1.5'],$('bspd').textContent.slice(0,-1));$('bspd').textContent=r+'x';let o=$('rate');if(![...o.options].some(p=>p.value==r))o.add(new Option(r,r));o.value=r;if(ready)pl.setPlaybackRate(+r)};
+[['bar_','noar'],['btx','hide'],['bipa','noipa']].forEach(([id,c])=>$(id).onclick=()=>$(id).classList.toggle('off',$('list').classList.toggle(c)));
+$('seek').onchange=()=>{if(ready)pl.seekTo(+$('seek').value,true)};
+const ipa=load('ipa')[0]||{};let busy=false;
+async function addIpa(){
+ if(busy||$('list').classList.contains('noipa'))return;busy=true;
+ for(const sp of [...$('list').children].slice(i,i+3).flatMap(d=>[...d.querySelectorAll('span')])){
+  const w=sp.textContent.toLowerCase().replace(/[’]/g,"'").replace(/^[^a-z]+|[^a-z]+$/g,'');if(!w||sp.dataset.ipa)continue;
+  if(!(w in ipa)){
+   const r=await get('https://api.dictionaryapi.dev/api/v2/entries/en/'+encodeURIComponent(w));if(!r)continue;
+   try{const e=JSON.parse(r)[0];ipa[w]=e.phonetic||e.phonetics.find(p=>p.text).text}catch(e){ipa[w]=''}
+  }
+  if(ipa[w])sp.dataset.ipa=ipa[w].replace(/\//g,'');
+ }
+ save('ipa',[ipa]);busy=false;
+}
+setInterval(()=>{
+ if(!ready||document.body.classList.contains('home'))return;
+ const d=pl.getDuration()||0,t=pl.getCurrentTime()||0,f=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+ $('seek').max=d;$('seek').value=t;$('time').textContent=' '+f(t)+' / '+f(d);
+ $('bplay').textContent=pl.getPlayerState()==1?'❚❚':'▶';addIpa();
+},700);
+apply();home();
 </script></body></html>
