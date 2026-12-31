@@ -58,6 +58,17 @@ public class MainActivity extends Activity {
           w.post(() -> w.evaluateJavascript(js, null));
         }).start();
       }
+      @JavascriptInterface public void copy(String t) {
+        ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("ShadowNote", t));
+      }
+      @JavascriptInterface public void backup(String data) {
+        pending = data;
+        startActivityForResult(new android.content.Intent("android.intent.action.CREATE_DOCUMENT").addCategory("android.intent.category.OPENABLE")
+            .setType("application/json").putExtra("android.intent.extra.TITLE", "shadownote-backup.json"), 2);
+      }
+      @JavascriptInterface public void restore() {
+        startActivityForResult(new android.content.Intent("android.intent.action.OPEN_DOCUMENT").addCategory("android.intent.category.OPENABLE").setType("*/*"), 3);
+      }
       @JavascriptInterface public void say(String word) { tts.speak(word, 0, null, "w"); }
     }, "Android");
     setContentView(w);
@@ -65,6 +76,21 @@ public class MainActivity extends Activity {
     try (Scanner s = new Scanner(getAssets().open("index.html"), "UTF-8")) {
       w.loadDataWithBaseURL("https://com.example.shadowing/", s.useDelimiter("\\A").next(), "text/html", "utf-8", null);
     } catch (Exception e) { throw new RuntimeException(e); }
+  }
+
+  String pending;
+
+  @Override protected void onActivityResult(int req, int res, android.content.Intent d) {
+    if (res != RESULT_OK || d == null || d.getData() == null) return;
+    try {
+      if (req == 2) {
+        try (java.io.OutputStream o = getContentResolver().openOutputStream(d.getData(), "wt")) { o.write(pending.getBytes("UTF-8")); }
+      } else if (req == 3) {
+        try (Scanner sc = new Scanner(getContentResolver().openInputStream(d.getData()), "UTF-8")) {
+          web.evaluateJavascript("restored(" + JSONObject.quote(sc.useDelimiter("\\A").next()) + ")", null);
+        }
+      }
+    } catch (Exception e) { android.util.Log.e("backup", "failed", e); }
   }
 
   void hideFull() {
