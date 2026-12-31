@@ -11,16 +11,33 @@ import org.json.*;
 
 public class MainActivity extends Activity {
   android.speech.tts.TextToSpeech tts;
+  WebView web;
+
+  android.view.View full;
+  WebChromeClient.CustomViewCallback fullCb;
+
+  @Override public void onBackPressed() {
+    if (full != null) { fullCb.onCustomViewHidden(); hideFull(); return; }
+    web.evaluateJavascript("back()", handled -> { if (!"true".equals(handled)) finish(); });
+  }
 
   @Override protected void onCreate(Bundle b) {
     super.onCreate(b);
     requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 1);
     tts = new android.speech.tts.TextToSpeech(this, st -> { if (st == 0) tts.setLanguage(Locale.US); });
     WebView w = new WebView(this);
+    web = w;
     w.getSettings().setJavaScriptEnabled(true);
     w.getSettings().setDomStorageEnabled(true);
     w.getSettings().setMediaPlaybackRequiresUserGesture(false);
     w.setWebChromeClient(new WebChromeClient() {
+      @Override public void onShowCustomView(android.view.View v, CustomViewCallback cb) {
+        full = v; fullCb = cb; v.setBackgroundColor(0xff000000);
+        ((android.view.ViewGroup) getWindow().getDecorView()).addView(v, new android.view.ViewGroup.LayoutParams(-1, -1));
+        getWindow().getDecorView().setSystemUiVisibility(5894);
+        setRequestedOrientation(6);
+      }
+      @Override public void onHideCustomView() { hideFull(); }
       @Override public void onPermissionRequest(PermissionRequest r) { r.grant(r.getResources()); }
     });
     w.addJavascriptInterface(new Object() {
@@ -48,6 +65,14 @@ public class MainActivity extends Activity {
     try (Scanner s = new Scanner(getAssets().open("index.html"), "UTF-8")) {
       w.loadDataWithBaseURL("https://com.example.shadowing/", s.useDelimiter("\\A").next(), "text/html", "utf-8", null);
     } catch (Exception e) { throw new RuntimeException(e); }
+  }
+
+  void hideFull() {
+    if (full == null) return;
+    ((android.view.ViewGroup) getWindow().getDecorView()).removeView(full);
+    full = null;
+    getWindow().getDecorView().setSystemUiVisibility(0);
+    setRequestedOrientation(-1);
   }
 
   static String http(String url, String body) throws Exception {
