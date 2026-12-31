@@ -70,6 +70,7 @@ public class MainActivity extends Activity {
         startActivityForResult(new android.content.Intent("android.intent.action.OPEN_DOCUMENT").addCategory("android.intent.category.OPENABLE").setType("*/*"), 3);
       }
       @JavascriptInterface public boolean speaking() { return tts.isSpeaking(); }
+      @JavascriptInterface public void awake(boolean on) { w.post(() -> w.setKeepScreenOn(on)); }
       @JavascriptInterface public void hush() { tts.stop(); }
       @JavascriptInterface public void say(String word) { tts.speak(word, 0, null, "w"); }
     }, "Android");
