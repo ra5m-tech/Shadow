@@ -453,27 +453,14 @@ span[data-lv]{border-bottom:2px dotted #e8a020}span[data-lv]::after{content:attr
 #box p span.wd{display:inline-flex;flex-direction:column;align-items:center;margin:0 3px}#box p span.wd::before{content:attr(data-ipa);font-size:var(--ip);color:var(--cip);opacity:.7}
 </style>
 <script>
-const LV=['A1','A2','B1','B2','C1','C2'],norm=w=>w.toLowerCase().replace(/[’]/g,"'").replace(/^[^a-z]+|[^a-z]+$/g,'');
-let dict=load('dict')[0]||null,loading=false;
-async function loadDict(){
- if(dict||loading)return !!dict;loading=true;const d={};
- for(const f of ['cefrj-vocabulary-profile-1.5.csv','octanove-vocabulary-profile-c1c2-1.0.csv']){
-  const t=await get('https://raw.githubusercontent.com/openlanguageprofiles/olp-en-cefrj/master/'+f);if(!t){loading=false;return false}
-  t.split('\n').slice(1).forEach(l=>{const c=l.split(','),n=LV.indexOf(c[2]);if(n>=0)c[0].split('/').forEach(w=>{w=w.toLowerCase().trim();if(w&&!(d[w]<n))d[w]=n})});
- }
- dict=d;loading=false;save('dict',[d]);tag();return true;
-}
-const level=w=>{for(const c of [w,w.replace(/s$/,''),w.replace(/es$/,''),w.replace(/ed$/,''),w.replace(/d$/,''),w.replace(/ing$/,''),w.replace(/ing$/,'e')])if(dict&&Object.hasOwn(dict,c))return dict[c]};
-function tag(){document.querySelectorAll('#list p span').forEach(s=>{const n=level(norm(s.textContent));if(st.lv!=='off'&&n>LV.indexOf(st.lv||'A2'))s.dataset.lv=LV[n];else delete s.dataset.lv})}
-const base2=start;start=function(){base2();loadDict().then(tag);tag()};
+const norm=w=>w.toLowerCase().replace(/[’]/g,"'").replace(/^[^a-z]+|[^a-z]+$/g,'');
 show=function(){[...$('list').children].forEach((d,n)=>d.classList.toggle('on',n==i));$('list').children[i]?.scrollIntoView({block:'center',behavior:'smooth'})};
-const apply1=apply;apply=function(){apply1();for(const k of ['box','color'])document.body.classList.toggle('tk-'+k,st.track==k);tag()};
+const apply1=apply;apply=function(){apply1();for(const k of ['box','color'])document.body.classList.toggle('tk-'+k,st.track==k)};
 const settings1=settings;
 settings=function(){
- settings1();const c=el('div');c.className='card';c.append(el('b','التتبع والمستوى'));
+ settings1();const c=el('div');c.className='card';c.append(el('b','تتبع الكلام'));
  const row=(name,key,opts)=>{const l=el('label',name),s=el('select');opts.forEach(([v,t])=>s.add(new Option(t,v)));s.value=st[key]||opts[0][0];s.onchange=()=>{st[key]=s.value;apply()};l.append(s);c.append(l)};
  row('شكل التتبع','track',[['under','خط ولون'],['box','مستطيل'],['color','لون فقط']]);
- row('مستواي (يُبرز ما فوقه)','lv',[['A2','A2'],['A1','A1'],['B1','B1'],['B2','B2'],['C1','C1'],['off','إيقاف']]);
  $('box').prepend(c);
 };
 const chip=(x,t,f)=>{const b=btn(t,f);x.append(b);return b};
@@ -485,7 +472,6 @@ saved=function(k){
  chip(head,['الأحدث','أبجدي','غير المتعلمة'][sort],()=>{sort=(sort+1)%3;saved(k)});
  chip(head,'عرض '+cols,()=>{st['c_'+k]=cols%4+1;apply();saved(k)});
  chip(head,st.noar?'إظهار الترجمة':'إخفاء الترجمة',()=>{st.noar=!st.noar;apply();saved(k)});
- if(k=='words')chip(head,'📖 القاموس',()=>dictionary());
  if(pick.size)chip(head,'حذف المحدد ('+pick.size+')',()=>{if(confirm('حذف المحدد؟')){save(k,a.filter(i=>!pick.has(i.en)));pick.clear();saved(k)}});
  const view=[...a];if(sort==1)view.sort((p,q)=>p.en.localeCompare(q.en));if(sort==2)view.sort((p,q)=>!!p.ok-!!q.ok);
  view.forEach(it=>{
@@ -497,15 +483,6 @@ saved=function(k){
   x.append(d);
  });
 };
-let dl=0,dq='';
-async function dictionary(){
- const x=open_();x.append(el('p','جارٍ تحميل القاموس…'));
- if(!await loadDict()){x.lastChild.textContent='تعذر التحميل، تأكد من الإنترنت';return}
- x.lastChild.remove();const q=el('input'),out=el('div');q.value=dq;q.placeholder='search';
- LV.forEach((l,n)=>chip(x,n==dl?'● '+l:l,()=>{dl=n;dictionary()}));
- const list=()=>{out.textContent='';dq=q.value.toLowerCase();Object.keys(dict).filter(w=>dict[w]==dl&&w.startsWith(dq)).sort().slice(0,80).forEach(w=>chip(out,w,()=>word(w,'')))};
- q.oninput=list;x.append(q,out,el('small','CEFR-J (Tono Lab, TUFS) · Octanove C1/C2 (CC BY-SA 4.0)'));list();
-}
 const ipaOf=async w=>{if(!(w in ipa)){const r=await get('https://api.dictionaryapi.dev/api/v2/entries/en/'+encodeURIComponent(w));if(!r)return '';try{const e=JSON.parse(r)[0];ipa[w]=e.phonetic||e.phonetics.find(p=>p.text).text}catch(e){ipa[w]=''}save('ipa',[ipa])}return ipa[w].replace(/\//g,'')};
 let run=0,inReader=false;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -541,4 +518,24 @@ document.querySelectorAll('#nav button').forEach(b=>b.addEventListener('click',(
 $('n_words').onclick=()=>saved('words');$('n_sents').onclick=()=>saved('sents');
 const open2=open_;open_=function(){const x=open2();x.style.gridTemplateColumns='';return x};
 apply();home();
+</script><style>
+body.tab #top{display:none!important}body.tab #box{top:0!important}
+#box .full{position:sticky;top:-12px;background:var(--card);z-index:2;padding:6px 0}
+#under{display:flex;gap:6px;padding:4px 8px;direction:ltr}body.home #under{display:none}
+#under button{flex:1;height:32px;padding:0;font-size:13px;border:1px solid #8886;border-radius:16px}#under button.off{opacity:.4}
+#bar button{min-height:36px;padding:4px 2px;font-size:12px;border-radius:18px}#bar svg,#brep::before,#bspd::before{width:17px;height:17px}
+#bplay{font-size:0!important;display:flex;align-items:center;justify-content:center}
+#bplay::before{content:"";width:19px;height:19px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M8%205v14l11-7z%22/%3E%3C/svg%3E") center/contain no-repeat}
+#bplay.on::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M9%205v14M15%205v14%22/%3E%3C/svg%3E")}
+#fold{font-size:0!important}#fold::before{content:"";display:inline-block;width:18px;height:18px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M6%203h12v18l-6-4-6%204z%22/%3E%3C/svg%3E") center/contain no-repeat}
+</style>
+<script>
+const under=el('div');under.id='under';$('v').after(under);
+const fold=[...$('bar').querySelectorAll('button')].find(b=>b.textContent=='📁');fold.id='fold';
+under.append($('btx'),$('bar_'),$('bipa'),fold);
+new MutationObserver(()=>$('bplay').classList.toggle('on',$('bplay').textContent=='❚❚')).observe($('bplay'),{childList:true});
+const tabs=t=>document.body.classList.toggle('tab',t);
+['n_words','n_sents','n_set'].forEach(id=>$(id).addEventListener('click',()=>tabs(true)));
+$('n_home').addEventListener('click',()=>tabs(false));
+const home3=home;home=function(){tabs(false);home3()};
 </script></body></html>
