@@ -50,7 +50,7 @@ public class MainActivity extends Activity {
         }).start();
       }
       @JavascriptInterface public void get(int key, String url) {
-        if (!url.startsWith("https://translate.googleapis.com/") && !url.startsWith("https://api.dictionaryapi.dev/")) return;
+        if (!url.startsWith("https://translate.googleapis.com/") && !url.startsWith("https://api.dictionaryapi.dev/") && !url.startsWith("https://raw.githubusercontent.com/openlanguageprofiles/")) return;
         new Thread(() -> {
           String text = "";
           try { text = http(url, null); } catch (Exception e) { android.util.Log.e("get", "failed", e); }
@@ -69,6 +69,8 @@ public class MainActivity extends Activity {
       @JavascriptInterface public void restore() {
         startActivityForResult(new android.content.Intent("android.intent.action.OPEN_DOCUMENT").addCategory("android.intent.category.OPENABLE").setType("*/*"), 3);
       }
+      @JavascriptInterface public boolean speaking() { return tts.isSpeaking(); }
+      @JavascriptInterface public void hush() { tts.stop(); }
       @JavascriptInterface public void say(String word) { tts.speak(word, 0, null, "w"); }
     }, "Android");
     setContentView(w);
