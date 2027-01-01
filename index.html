@@ -26,7 +26,7 @@ body.dark{background:#10151f;color:#e6ecf7}
 <details id="setup" open><summary class="p">إضافة فيديو</summary><div class="p">
 <input id="url" placeholder="YouTube link">
 <textarea id="tx" rows="4" placeholder="يُجلب النص تلقائياً. الصقه هنا فقط إذا فشل الجلب"></textarea>
-<button id="load">ابدأ التدريب</button></div></details>
+<button id="load">تشغيل</button></div></details>
 <div class="p" id="tools"><button id="theme">الثيم الداكن</button><button id="back">الرئيسية</button><button id="ar">إخفاء الترجمة</button><button id="hide">إخفاء النص</button><button id="words">مفرداتي</button><button id="sents">جملي</button></div>
 <div id="stat" style="text-align:center"></div><div id="lib"></div><div id="list"></div><div id="box"></div>
 <div class="p">
@@ -64,11 +64,11 @@ function start(){
 }
 setInterval(()=>{
  if(!ready||!active||!S[i+1])return;
- if(pl.getCurrentTime()>=S[i+1].s){if(done+1<reps){done++;play(i)}else{done=0;pl.pauseVideo();active=false}}
+ if(pl.getCurrentTime()>=S[i+1].s){if(done+1<reps){done++;play(i)}else{done=0;if(reps==1)active=false;else{i++;show()}}}
 },150);
 const vid=()=>($('url').value.match(/(?:v=|youtu\.be\/|shorts\/|live\/|embed\/)([\w-]{11})/)||[])[1];
 let last='';
-window.got=t=>{$('load').disabled=false;$('load').textContent='ابدأ التدريب';if(!t){alert('تعذر جلب النص، الصقه يدوياً');return}$('tx').value=t;start()};
+window.got=t=>{$('load').disabled=false;$('load').textContent='تشغيل';if(!t){alert('تعذر جلب النص، الصقه يدوياً');return}$('tx').value=t;start()};
 $('load').onclick=()=>{
  const id=vid();
  if(id&&window.Android&&(!$('tx').value.trim()||id!=last)){last=id;$('tx').value='';$('load').disabled=true;$('load').textContent='جارٍ جلب النص…';Android.fetch(id)}else start();
@@ -729,4 +729,71 @@ un.ontouchstart=e=>{const r=un.getBoundingClientRect(),t=e.touches[0];dx=t.clien
 un.ontouchmove=e=>{e.preventDefault();moved=true;const t=e.touches[0];un.style.left=Math.max(0,Math.min(innerWidth-38,t.clientX-dx))+'px';un.style.top=Math.max(0,Math.min(innerHeight-38,t.clientY-dy))+'px'};
 un.ontouchend=e=>{if(moved)e.preventDefault()};
 home();
+</script><style>
+#train{position:fixed;left:0;right:0;bottom:0;z-index:20;display:none;flex-direction:column;background:var(--bg);color:var(--fg);padding:8px;gap:8px}
+#train .r{display:flex;gap:6px;justify-content:center;align-items:center;direction:ltr}#train .r button{flex:1;min-height:40px;padding:0 4px;border:1px solid #8886;border-radius:22px;font-size:14px}#train .r button.sel{background:var(--fg);color:var(--bg)}
+#train .r button.mic{flex:none;width:68px;height:68px;border-radius:50%;font-size:28px;background:var(--fg)}
+#tcard{flex:1;overflow-y:auto;background:var(--card);border-radius:20px;padding:14px;text-align:center;direction:ltr}#tcard span{display:inline-block;vertical-align:top;margin:4px 7px;font-weight:bold}#tcard span::after{content:attr(data-ipa);display:block;font-size:var(--ip);color:var(--cip);font-weight:normal;opacity:.7}
+#tcard.hid span{filter:blur(7px)}#tcard input{width:100%;border:1px solid #8886;direction:ltr}#tcard .ok{color:#22c55e}#tcard .no{color:#ef4444;text-decoration:underline}
+body.training #box{z-index:30}body.reels #unreel,#unreel{display:none!important}
+#sheet{position:fixed;left:8px;right:8px;bottom:70px;z-index:26;display:none;background:var(--card);border:1px solid #8888;border-radius:16px;padding:10px}#sheet div{display:flex;justify-content:space-around}#sheet button{width:52px;height:52px;border-radius:50%;border:1px solid #8888;font-size:20px;padding:0}
+#box .card.wc p{white-space:nowrap;overflow:hidden}#box .card.wc.tiny{min-height:70px;padding:4px 2px 26px;text-align:center}#box .card.tiny small{display:none}#box .card.tiny.open small{display:block}#box .card.tiny button{width:22px;height:22px;font-size:11px;bottom:2px}#box .card.tiny button.yes{right:1px}#box .card.tiny button.cp{left:1px}
+</style>
+<script>
+const trn=el('div');trn.id='train';document.body.append(trn);
+const T={n:0,list:[],short:false,ipa:true,write:false,auto:false,rate:1,zoom:24,job:0};
+const halt=()=>{T.job++;window.Android&&Android.hush()};
+const chunks=()=>T.list=S.flatMap((x,k)=>{const ws=x.t.split(/\s+/),w=x.w||[x.s],end=S[k+1]?S[k+1].s:x.s+ws.length*.5+1,n=T.short?6:ws.length,out=[];for(let a=0;a<ws.length;a+=n)out.push({s:w[a]??x.s,e:w[a+n]??end,t:ws.slice(a,a+n).join(' ')});return out});
+async function playSeg(){
+ if(!ready)return;const me=++T.job,c=T.list[T.n];active=false;pl.seekTo(c.s,true);pl.setPlaybackRate(T.rate);pl.playVideo();
+ await sleep(500);while(me==T.job&&pl.getCurrentTime()<c.e&&pl.getPlayerState()!=2&&pl.getPlayerState()!=0)await sleep(100);
+ if(me!=T.job)return;pl.pauseVideo();
+ if(T.auto&&T.n<T.list.length-1){await sleep(Math.max(1500,(c.e-c.s)*1200/T.rate));if(me==T.job){move(1);playSeg()}}
+}
+const move=d=>{halt();T.n=Math.max(0,Math.min(T.list.length-1,T.n+d));draw()};
+let trec,tmine;
+async function record(b){
+ if(trec&&trec.state=='recording'){trec.stop();return}halt();pl.pauseVideo();
+ try{const m=await navigator.mediaDevices.getUserMedia({audio:true}),d=[];trec=new MediaRecorder(m);trec.ondataavailable=e=>d.push(e.data);
+  trec.onstop=async()=>{m.getTracks().forEach(t=>t.stop());b.textContent='🎙';tmine=new Audio(URL.createObjectURL(new Blob(d)));const auto=T.auto;T.auto=false;const p=playSeg(),me=T.job;await p;T.auto=auto;if(me==T.job)tmine.play()};
+  trec.start();b.textContent='■'}catch(e){alert('اسمح بالميكروفون')}
+}
+function draw(){
+ const c=T.list[T.n];trn.textContent='';trn.style.top=$('v').getBoundingClientRect().bottom+'px';
+ const row=()=>{const r=el('div');r.className='r';trn.append(r);return r};
+ const b=(r,t,f,on)=>{const q=btn(t,f);q.className=on?'sel':'';r.append(q);return q};
+ const top=row();b(top,'←',closeTrain);top.append(el('small',(T.n+1)+' / '+T.list.length));
+ b(top,'A-',()=>{T.zoom=Math.max(16,T.zoom-3);draw()});b(top,'A+',()=>{T.zoom=Math.min(40,T.zoom+3);draw()});
+ b(top,T.short?'قصير':'طويل',()=>{halt();T.short=!T.short;chunks();T.n=Math.max(0,T.list.findIndex(x=>x.e>c.s));draw()});b(top,'IPA',()=>{T.ipa=!T.ipa;draw()},T.ipa);
+ const card=el('div'),text=el('div'),out=el('p');card.id='tcard';card.style.fontSize=T.zoom+'px';out.style.fontSize='var(--tr)';trn.append(card);
+ card.className=T.write?'hid':'';card.append(btn('👁',()=>card.classList.toggle('hid')),text,out);
+ c.t.split(/\s+/).forEach(w=>{const s=el('span',w);s.onclick=()=>{halt();pl.pauseVideo();word(w,c.t)};text.append(s);if(T.ipa&&!T.write&&norm(w))ipaOf(norm(w)).then(v=>{if(v)s.dataset.ipa='/'+v+'/'})});
+ if(T.write){const inp=el('input'),res=el('p');inp.placeholder='Type what you hear';card.append(inp,btn('✔ تحقق',()=>{const got=inp.value.split(/\s+/).map(norm).filter(Boolean);res.textContent='';let k=0;c.t.split(/\s+/).forEach(w=>{const at=got.indexOf(norm(w),k),ok=!norm(w)||at>=0;if(at>=0)k=at+1;const s=el('span',w);s.className=ok?'ok':'no';res.append(s)})}),res)}
+ let x0=0;card.ontouchstart=e=>x0=e.touches[0].clientX;card.ontouchend=e=>{const d=e.changedTouches[0].clientX-x0;if(Math.abs(d)>60)move(d<0?1:-1)};
+ const mid=row();b(mid,'‹',()=>move(-1));b(mid,'🔊',playSeg);const mic=b(mid,'🎙',record);mic.className='mic';b(mid,'ترجمة',async()=>out.textContent=out.textContent?'':await tr(c.t));b(mid,'›',()=>move(1));
+ const low=row();b(low,'تحدث',()=>{T.write=false;draw()},!T.write);b(low,'كتابة',()=>{T.write=true;draw()},T.write);b(low,T.auto?'تلقائي':'يدوي',()=>{T.auto=!T.auto;draw();if(T.auto)playSeg();else halt()},T.auto);b(low,T.rate+'x',()=>{const a=[.5,.75,1,1.25,1.5];T.rate=a[(a.indexOf(T.rate)+1)%5];draw()});
+}
+function openTrain(){if(!ready||!S.length){alert('انتظر حتى يبدأ الفيديو');return}active=false;pl.pauseVideo();chunks();T.n=Math.max(0,T.list.findIndex(x=>x.e>S[i].s));document.body.classList.add('training');trn.style.display='flex';$('list').scrollTop;draw()}
+function closeTrain(){halt();T.auto=false;if(trec&&trec.state=='recording'){trec.onstop=null;trec.stop()}trn.style.display='none';document.body.classList.remove('training')}
+const tb=btn('🎯 تدريب',openTrain);tb.className='';under.insertBefore(tb,fold);
+const sheet=el('div');sheet.id='sheet';document.body.append(sheet);
+const home6=home;home=function(){
+ closeTrain();sheet.style.display='none';home6();
+ const list=load('lib').filter(v=>v.title.toLowerCase().includes($('q').value.toLowerCase()));
+ [...$('lib').children].forEach((d,n)=>{const v=list[n];d.oncontextmenu=e=>{e.preventDefault();sheet.textContent='';const r=el('div');sheet.append(el('p',v.title),r);sheet.style.display='block';
+  const ic=(t,f)=>{const q=btn(t,()=>{sheet.style.display='none';f()});q.className='';r.append(q)};
+  ic('📁',()=>{toFolder(v.id);home()});ic('🗑',()=>{const old=load('lib');save('lib',old.filter(a=>a.id!=v.id));home();undo('lib',old,home)});ic('✕',()=>{})}});
+};
+const saved6=saved;saved=function(k){
+ saved6(k);if(k!='words')return;const x=$('box'),cols=st.c_words||2;
+ const vb=[...x.querySelectorAll('.tools2 button')].find(b=>b.textContent.includes('عرض'));if(vb)vb.onclick=()=>{st.c_words=cols%6+1;apply();saved(k)};
+ x.querySelectorAll('.card.wc').forEach(d=>{const p=d.querySelector('p');if(cols>4){d.classList.add('tiny');const old=d.onclick;d.onclick=e=>{old(e);d.classList.toggle('open')}}
+  let size=Math.min(st.en,[26,24,19,16,14,12][cols-1]);p.style.fontSize=size+'px';while(size>7&&p.scrollWidth>p.clientWidth)p.style.fontSize=--size+'px'});
+};
+const back7=window.back;window.back=()=>{
+ if(sheet.style.display=='block'){sheet.style.display='none';return true}
+ if(trn.style.display=='flex'){const x=$('box');if(x.style.display&&x.style.display!='none')x.style.display='none';else closeTrain();return true}
+ return back7()};
+window.shared=t=>{const u=(t||'').match(/https?:\/\/\S*(youtu\.be|youtube\.com)\S*/);if(!u)return;$('url').value=u[0];$('tx').value='';last='';$('load').onclick()};
+home();if(window.Android&&Android.pendingLink)shared(Android.pendingLink());
 </script></body></html>

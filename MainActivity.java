@@ -16,6 +16,14 @@ public class MainActivity extends Activity {
   android.view.View full;
   WebChromeClient.CustomViewCallback fullCb;
 
+  String link = "";
+
+  @Override protected void onNewIntent(android.content.Intent in) {
+    super.onNewIntent(in);
+    String t = in.getStringExtra(android.content.Intent.EXTRA_TEXT);
+    if (t != null) web.evaluateJavascript("shared(" + JSONObject.quote(t) + ")", null);
+  }
+
   @Override public void onBackPressed() {
     if (full != null) { fullCb.onCustomViewHidden(); hideFull(); return; }
     web.evaluateJavascript("back()", handled -> { if (!"true".equals(handled)) finish(); });
@@ -27,6 +35,8 @@ public class MainActivity extends Activity {
     tts = new android.speech.tts.TextToSpeech(this, st -> { if (st == 0) tts.setLanguage(Locale.US); });
     WebView w = new WebView(this);
     web = w;
+    String first = getIntent().getStringExtra(android.content.Intent.EXTRA_TEXT);
+    if (first != null) link = first;
     w.getSettings().setJavaScriptEnabled(true);
     w.getSettings().setDomStorageEnabled(true);
     w.getSettings().setMediaPlaybackRequiresUserGesture(false);
@@ -85,6 +95,7 @@ public class MainActivity extends Activity {
         startActivityForResult(new android.content.Intent("android.intent.action.OPEN_DOCUMENT").addCategory("android.intent.category.OPENABLE").setType("*/*"), 3);
       }
       @JavascriptInterface public boolean speaking() { return tts.isSpeaking(); }
+      @JavascriptInterface public String pendingLink() { String t = link; link = ""; return t; }
       @JavascriptInterface public void awake(boolean on) { w.post(() -> w.setKeepScreenOn(on)); }
       @JavascriptInterface public void hush() { tts.stop(); }
       @JavascriptInterface public void say(String word) { tts.speak(word, 0, null, "w"); }
