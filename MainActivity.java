@@ -31,6 +31,21 @@ public class MainActivity extends Activity {
     w.getSettings().setDomStorageEnabled(true);
     w.getSettings().setMediaPlaybackRequiresUserGesture(false);
     w.setWebChromeClient(new WebChromeClient() {
+      android.app.AlertDialog.Builder box(String msg, JsResult r) {
+        return new android.app.AlertDialog.Builder(MainActivity.this).setMessage(msg)
+            .setPositiveButton("موافق", (d, k) -> r.confirm()).setOnCancelListener(d -> r.cancel());
+      }
+      @Override public boolean onJsAlert(WebView v, String u, String msg, JsResult r) { box(msg, r).show(); return true; }
+      @Override public boolean onJsConfirm(WebView v, String u, String msg, JsResult r) {
+        box(msg, r).setNegativeButton("إلغاء", (d, k) -> r.cancel()).show(); return true;
+      }
+      @Override public boolean onJsPrompt(WebView v, String u, String msg, String def, JsPromptResult r) {
+        android.widget.EditText in = new android.widget.EditText(MainActivity.this);
+        in.setText(def);
+        box(msg, r).setView(in).setPositiveButton("موافق", (d, k) -> r.confirm(in.getText().toString()))
+            .setNegativeButton("إلغاء", (d, k) -> r.cancel()).show();
+        return true;
+      }
       @Override public void onShowCustomView(android.view.View v, CustomViewCallback cb) {
         full = v; fullCb = cb; v.setBackgroundColor(0xff000000);
         ((android.view.ViewGroup) getWindow().getDecorView()).addView(v, new android.view.ViewGroup.LayoutParams(-1, -1));

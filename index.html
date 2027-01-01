@@ -647,4 +647,86 @@ practice=function(id){
  practice0(id);const icons={'رجوع':'↩','ثابت':'📄','متحرك':'🎞','تركيز':'🔦','خط':'🔠','تباعد':'↕','لون':'🎨','ملء':'⛶'};
  rd.querySelectorAll('.tools button').forEach(b=>{b.classList.add('rb');const k=Object.keys(icons).find(k=>b.textContent.startsWith(k));if(k)b.textContent=icons[k]+' '+b.textContent});
 };
+</script><style>
+.ttl{margin:0 0 8px;text-align:right;grid-column:1/-1}
+.tools2{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-start;grid-column:1/-1;position:sticky;top:-12px;background:var(--card);z-index:2;padding:6px 0}
+.tools2 button{border:1px solid #8888;border-radius:10px;padding:8px 10px;font-size:13px}.tools2 input{flex:1 1 100%;border:1px solid #8888}
+#box .card.wc,#box .card.sc{position:relative;display:flex;flex-direction:column;justify-content:center;min-height:140px;height:max-content;padding:10px 10px 46px;overflow-wrap:anywhere;margin:0}
+#box .wc p,#box .wc small{text-align:left;margin:0 0 4px;direction:ltr}#box .sc p{text-align:left;margin:0 0 6px}#box .sc small.ar{text-align:right}
+#box .short p,#box .short small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#box .card.wc button,#box .card.sc button{position:absolute;bottom:6px;width:36px;height:36px;padding:0;align-self:auto}
+#box .card button.yes{right:8px}#box .card button.cp{left:8px}
+#toast{position:fixed;left:10px;right:10px;bottom:76px;z-index:25;background:#000e;color:#fff;border-radius:12px;padding:10px;display:none;justify-content:space-between;align-items:center}
+body.reels #unreel{width:38px;height:38px;margin:0;font-size:18px;border-width:1px;background:#0009;touch-action:none}
+.lib2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.lib2.list{grid-template-columns:1fr}.tile img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px}.lib2.list .tile{display:flex;gap:8px;align-items:center}.lib2.list img{width:72px}
+</style>
+<script>
+const toast=el('div');toast.id='toast';document.body.append(toast);let tt;
+function undo(k,old,again){toast.textContent='تم الحذف';toast.append(btn('تراجع',()=>{save(k,old);toast.style.display='none';again()}));toast.style.display='flex';clearTimeout(tt);tt=setTimeout(()=>toast.style.display='none',5000)}
+const tool=(bar,t,f)=>{const b=btn(t,f);b.className='';bar.append(b);return b};
+saved=function(k){
+ const x=open_(),words=k=='words',a=load(k),cols=words?(st.c_words||2):1;
+ x.textContent='';x.style.display='grid';x.style.alignContent='start';x.style.gridAutoRows='max-content';x.style.gap='8px';x.style.gridTemplateColumns=`repeat(${cols},minmax(0,1fr))`;x.className=st.noar?'noar2':'';
+ const h=el('h2',words?'المفردات':'الجمل'),bar=el('div');h.className='ttl';bar.className='tools2';x.append(h,bar);
+ tool(bar,'⇅ '+['الأحدث','أبجدي','غير المتعلمة'][sort],()=>{sort=(sort+1)%3;saved(k)});
+ tool(bar,words?'▦ عرض '+cols:(st.short?'☰ مختصر':'☰ مفصّل'),()=>{if(words)st.c_words=cols%4+1;else st.short=!st.short;apply();saved(k)});
+ tool(bar,st.noar?'ع إظهار':'ع إخفاء',()=>{st.noar=!st.noar;apply();saved(k)});
+ if(words)tool(bar,'🎴 مراجعة',review);
+ if(pick.size)tool(bar,'🗑 حذف ('+pick.size+')',()=>{save(k,a.filter(i=>!pick.has(i.en)));pick.clear();saved(k);undo(k,a,()=>saved(k))});
+ const q=el('input');q.placeholder='بحث';bar.append(q);
+ if(!a.length){const m=el('p',words?'المس أي كلمة في المشغل ثم احفظها لتظهر هنا':'المس ☆ بجانب أي جملة لتظهر هنا');m.className='ttl';x.append(m)}
+ const view=[...a];if(sort==1)view.sort((p,r)=>p.en.localeCompare(r.en));if(sort==2)view.sort((p,r)=>!!p.ok-!!r.ok);
+ const cards=view.map(it=>{
+  const d=el('div'),ar=el('small',it.ar);ar.className='ar';d.className='card '+(words?'wc':'sc')+(!words&&st.short?' short':'')+(pick.has(it.en)?' pick':'');
+  d.append(el('p',it.en));if(words&&it.ipa)d.append(el('small',it.ipa));d.append(ar);
+  const flip=()=>{pick.has(it.en)?pick.delete(it.en):pick.add(it.en);saved(k)};
+  d.oncontextmenu=e=>{e.preventDefault();flip()};d.onclick=()=>{if(pick.size)return flip();Android.say(it.en);if(st.short)d.classList.toggle('short')};
+  tool(d,it.ok?'✓':'○',e=>{it.ok=!it.ok;save(k,a);saved(k)}).className='yes';
+  tool(d,'⧉',()=>copy([it.en,it.ipa,it.ar].filter(Boolean).join('\n'))).className='cp';
+  d.querySelectorAll('button').forEach(b=>b.addEventListener('click',e=>e.stopPropagation()));
+  if(!it.ar)tr(it.en).then(t=>{if(t){it.ar=ar.textContent=t;save(k,a)}});
+  x.append(d);return [d,(it.en+' '+(it.ar||'')).toLowerCase()];
+ });
+ q.oninput=()=>cards.forEach(([d,t])=>d.style.display=t.includes(q.value.toLowerCase())?'':'none');
+};
+function review(){
+ const a=load('words'),due=a.filter(w=>!w.due||w.due<=Date.now()),x=open_();x.textContent='';
+ const h=el('h2','مراجعة ('+due.length+')');h.className='ttl';x.append(h);const w=due[0];
+ if(!w){x.append(el('p','أحسنت، لا كلمات للمراجعة الآن'),btn('↩ المفردات',()=>saved('words')));return}
+ const c=el('div'),ans=el('div');c.className='card';const p=el('p',w.en);ans.append(el('p',w.ipa||''),el('p',w.ar||''),el('small',w.ex||''));ans.hidden=true;c.append(p,ans);
+ const grade=ok=>{w.box=ok?Math.min((w.box||0)+1,5):0;w.due=Date.now()+(ok?[0,1,3,7,14,30][w.box]*864e5:6e5);if(w.box>=4)w.ok=true;save('words',a);review()};
+ const bar=el('div');bar.className='tools2';x.append(c,bar);
+ tool(bar,'👁 أظهر المعنى',()=>ans.hidden=false);tool(bar,'🔊 استمع',()=>Android.say(w.en));tool(bar,'✅ عرفتها',()=>grade(true));tool(bar,'🔁 لاحقاً',()=>grade(false));tool(bar,'↩ رجوع',()=>saved('words'));
+}
+const settings4=settings;settings=function(){settings4();const h=el('h2','الإعدادات');h.className='ttl';$('box').prepend(h)};
+library=function(){
+ const x=open_(),f=folders(),lib=load('lib');x.textContent='';
+ let names=[...new Set(Object.values(f))].reverse();if(st.fsort)names.sort((p,r)=>p.localeCompare(r));
+ const h=el('h2','المحفوظات'),bar=el('div'),g=el('div');h.className='ttl';bar.className='tools2';g.className='lib2'+(st.flist?' list':'');x.append(h,bar,g);
+ tool(bar,st.flist?'☰ قائمة':'▦ شبكة',()=>{st.flist=!st.flist;apply();library()});
+ tool(bar,st.fsort?'⇅ الاسم':'⇅ الأحدث',()=>{st.fsort=!st.fsort;apply();library()});
+ const tile=(name,id,count,open)=>{const d=el('div'),im=el('img'),t=el('div',name);d.className='tile';if(id)im.src='https://i.ytimg.com/vi/'+id+'/mqdefault.jpg';t.append(el('small',count+' مقطع'));d.append(im,t);d.onclick=open;g.append(d);return d};
+ const go=n=>{folder=n;x.style.display='none';home()};
+ tile('كل المقاطع',lib[0]?.id,lib.length,()=>go(''));
+ names.forEach(n=>{const ids=Object.keys(f).filter(i=>f[i]==n),d=tile(n,ids[0],ids.filter(i=>lib.some(v=>v.id==i)).length,()=>go(n)),acts=el('div');d.append(acts);
+  const act=(ic,fn)=>acts.append(btn(ic,fn));
+  act('✏️',()=>{const m=(prompt('الاسم الجديد',n)||'').trim();if(!m)return;ids.forEach(i=>f[i]=m);save('folders',[f]);if(folder==n)folder=m;library()});
+  act('🗑',()=>{const old=load('folders');ids.forEach(i=>delete f[i]);save('folders',[f]);if(folder==n)folder='';library();undo('folders',old,library)});
+ });
+ if(!names.length)x.append(el('p','اضغط مطوّلاً على مقطع في الرئيسية لإضافته إلى مجلد'));
+};
+$('tfold').onclick=()=>{document.querySelectorAll('#top .row button').forEach(b=>b.classList.toggle('sel',b.id=='tfold'));inReader=false;run++;library();$('box').style.top=$('top').offsetHeight+'px'};
+const home5=home;home=function(){
+ home5();window.Android&&Android.awake(false);const list=load('lib').filter(v=>v.title.toLowerCase().includes($('q').value.toLowerCase()));
+ [...$('lib').children].forEach((b,n)=>{const v=list[n];b.oncontextmenu=e=>{e.preventDefault();const x=open_();x.textContent='';const bar=el('div');bar.className='tools2';x.append(el('p',v.title),bar);
+  tool(bar,'📁',()=>{toFolder(v.id);x.style.display='none';home()});
+  tool(bar,'🗑',()=>{const old=load('lib');save('lib',old.filter(a=>a.id!=v.id));x.style.display='none';home();undo('lib',old,home)});
+  tool(bar,'✕',()=>x.style.display='none')}});
+};
+const start5=start;start=function(){start5();window.Android&&Android.awake(true)};
+un.textContent='⤡';let dx=0,dy=0,moved=false;
+un.ontouchstart=e=>{const r=un.getBoundingClientRect(),t=e.touches[0];dx=t.clientX-r.left;dy=t.clientY-r.top;moved=false};
+un.ontouchmove=e=>{e.preventDefault();moved=true;const t=e.touches[0];un.style.left=Math.max(0,Math.min(innerWidth-38,t.clientX-dx))+'px';un.style.top=Math.max(0,Math.min(innerHeight-38,t.clientY-dy))+'px'};
+un.ontouchend=e=>{if(moved)e.preventDefault()};
+home();
 </script></body></html>
