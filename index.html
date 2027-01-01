@@ -595,4 +595,56 @@ KEYS.push('stories','rs');
 $('tread').onclick=()=>{document.querySelectorAll('#top .row button').forEach(b=>b.classList.toggle('sel',b.id=='tread'));inReader=false;run++;shelf();$('box').style.top=$('top').offsetHeight+'px'};
 const back4=window.back;
 window.back=()=>{if(rd.style.display=='flex'){if(rd.classList.contains('clean'))rd.classList.remove('clean');else{keepPos();closeRead();shelf()}return true}return back4()};
+</script><style>
+#list{user-select:none;-webkit-user-select:none}#list>div.sel2{outline:3px solid var(--hl)}
+#copybar{position:fixed;left:6px;right:6px;bottom:110px;z-index:8;display:none;flex-wrap:wrap;gap:6px;background:var(--card);border:1px solid #8886;border-radius:16px;padding:8px}#copybar button{flex:1;min-width:28%}
+#box .full{display:flex;justify-content:center;gap:10px}#box .full button{width:58px;height:58px;border-radius:50%;border:1px solid #8886;padding:0;font-size:18px;line-height:1.1}#box .full small{font-size:9px;display:block}
+#box.cards .card{display:flex;flex-direction:column;justify-content:center;min-height:96px}#box.cards .card p{text-align:left;margin:auto 0 4px}#box.cards .card button{align-self:flex-start}
+.rb{border:1px solid #8888!important;border-radius:10px!important;padding:8px 10px;margin:3px}
+#vfull{font-size:0!important}#vfull::before{content:"";display:inline-block;width:18px;height:18px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M7%202h10v20H7zM10%209l2-2%202%202M10%2015l2%202%202-2%22/%3E%3C/svg%3E") center/contain no-repeat}
+body.reels #unreel{top:50%;left:10px;margin-top:-32px;width:64px;height:64px;border-radius:50%;font-size:30px;background:#000c;color:#fff;border:3px solid #fff}
+</style>
+<script>
+const cb=el('div');cb.id='copybar';document.body.append(cb);
+let stamp=true;
+const picked=()=>[...$('list').children].filter(d=>d.classList.contains('sel2'));
+function bar2(){
+ cb.textContent='';cb.style.display=picked().length?'flex':'none';if(!picked().length)return;
+ const doCopy=withAr=>{copy([...$('list').children].map((d,n)=>d.classList.contains('sel2')?(stamp?mmss(S[n].s)+' ':'')+S[n].t+(withAr?'\n'+d.querySelector('small').textContent:''):null).filter(Boolean).join('\n'));clear()};
+ const clear=()=>{picked().forEach(d=>d.classList.remove('sel2'));bar2()};
+ const b=(t,f)=>{const q=btn(t,f);q.className='rb';cb.append(q)};
+ b('نسخ النص',()=>doCopy(false));b('النص + الترجمة',()=>doCopy(true));b(stamp?'التوقيت ✓':'بلا توقيت',()=>{stamp=!stamp;bar2()});
+ b('تحديد الكل',()=>{[...$('list').children].forEach(d=>d.classList.add('sel2'));bar2()});b('إلغاء',clear);
+}
+const toggle=d=>{d.classList.toggle('sel2');bar2()};
+$('list').addEventListener('contextmenu',e=>{const d=e.target.closest('#list>div');if(d){e.preventDefault();toggle(d)}});
+$('list').addEventListener('click',e=>{const d=e.target.closest('#list>div');if(d&&picked().length){e.stopPropagation();toggle(d)}},true);
+const line3=line;line=function(x,n){const d=line3(x,n);d.querySelectorAll('button').forEach(b=>{if(b.textContent.includes('نسخ'))b.textContent='⧉'});return d};
+const saved3=saved;
+saved=function(k){
+ saved3(k);const x=$('box');x.classList.add('cards');
+ x.querySelectorAll('.full button').forEach(b=>{const t=b.textContent,[ic,name]=t.startsWith('عرض')?['▦',t]:t.includes('الترجمة')?['ع',t.split(' ')[0]]:t.startsWith('حذف')?['🗑',t.replace('حذف المحدد','حذف')]:['⇅',t];b.textContent=ic;b.append(el('small',name))});
+ x.querySelectorAll('.card').forEach(d=>{const en=d.querySelector('p').textContent,old=d.onclick;d.querySelectorAll('button').forEach(b=>{if(b.textContent=='🔊')b.remove()});
+  d.onclick=e=>{if(e.target.closest('button'))return;if(pick.size)old();else Android.say(en)}});
+};
+const vf=[...$('bar').querySelectorAll('button')].find(b=>b.textContent=='▯');vf.id='vfull';un.textContent='↩';
+const tv_=$('tview');tv_.onclick=()=>{const x=$('box'),away=x.style.display&&x.style.display!='none';x.style.display='none';inReader=false;run++;
+ document.querySelectorAll('#top .row button').forEach(o=>o.classList.toggle('sel',o==tv_));
+ if(!away){st.cols=(st.cols||1)%3+1;apply();tv_.firstChild.textContent=vic()}};
+const rbox=()=>$('box').querySelectorAll('button').forEach(b=>b.classList.add('rb'));
+const shelf0=shelf;
+shelf=function(){
+ shelf0();const x=$('box');x.firstChild.remove();
+ const form=x.querySelector('div'),add=x.querySelector('button');add.textContent='➕ إضافة نص';
+ form.querySelector('button').textContent='💾 حفظ';
+ form.append(btn('↩ تراجع',()=>{form.hidden=true;form.querySelectorAll('input,textarea').forEach(i=>i.value='')}));
+ x.querySelectorAll('.card button').forEach(b=>b.textContent=({'تدرّب':'🎯 تدرّب','دراسة (ترجمة وIPA)':'📖 دراسة','🗑':'🗑 حذف'})[b.textContent]||b.textContent);rbox();
+};
+const reader0=reader;
+reader=function(){reader0();const x=$('box'),c=x.firstChild;c.textContent='↩ رجوع';c.onclick=()=>{stop();run++;inReader=false;shelf()};rbox()};
+const practice0=practice;
+practice=function(id){
+ practice0(id);const icons={'رجوع':'↩','ثابت':'📄','متحرك':'🎞','تركيز':'🔦','خط':'🔠','تباعد':'↕','لون':'🎨','ملء':'⛶'};
+ rd.querySelectorAll('.tools button').forEach(b=>{b.classList.add('rb');const k=Object.keys(icons).find(k=>b.textContent.startsWith(k));if(k)b.textContent=icons[k]+' '+b.textContent});
+};
 </script></body></html>
