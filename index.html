@@ -744,14 +744,14 @@ body.training #box{z-index:30}body.reels #unreel,#unreel{display:none!important}
 const trn=el('div');trn.id='train';document.body.append(trn);
 const T={n:0,list:[],short:false,ipa:true,write:false,auto:false,rate:1,zoom:24,job:0};
 const halt=()=>{T.job++;window.Android&&Android.hush()};
-const chunks=()=>T.list=S.flatMap((x,k)=>{const ws=x.t.split(/\s+/),w=x.w||[x.s],end=S[k+1]?S[k+1].s:x.s+ws.length*.5+1,n=T.short?6:ws.length,out=[];for(let a=0;a<ws.length;a+=n)out.push({s:w[a]??x.s,e:w[a+n]??end,t:ws.slice(a,a+n).join(' ')});return out});
+let chunks=()=>T.list=S.flatMap((x,k)=>{const ws=x.t.split(/\s+/),w=x.w||[x.s],end=S[k+1]?S[k+1].s:x.s+ws.length*.5+1,n=T.short?6:ws.length,out=[];for(let a=0;a<ws.length;a+=n)out.push({s:w[a]??x.s,e:w[a+n]??end,t:ws.slice(a,a+n).join(' '),w:w.slice(a,a+n)});return out});
 async function playSeg(cont){
  if(!ready)return;const me=++T.job,c=T.list[T.n];active=false;if(cont!==true){pl.seekTo(c.s,true);pl.setPlaybackRate(T.rate)}pl.playVideo();
  await sleep(cont===true?80:500);while(me==T.job&&pl.getCurrentTime()<c.e&&pl.getPlayerState()!=2&&pl.getPlayerState()!=0)await sleep(80);
  if(me!=T.job)return;
  if(T.auto&&pl.getPlayerState()==1&&T.n<T.list.length-1){T.n++;draw();playSeg(true)}else pl.pauseVideo();
 }
-const move=d=>{halt();T.n=Math.max(0,Math.min(T.list.length-1,T.n+d));draw()};
+let move=d=>{halt();T.n=Math.max(0,Math.min(T.list.length-1,T.n+d));draw()};
 let trec,tmine;
 async function record(b){
  if(trec&&trec.state=='recording'){trec.stop();return}halt();pl.pauseVideo();
@@ -913,4 +913,14 @@ const openT=openTrain;tb.onclick=()=>{
  openT();if(trn.style.display=='flex'&&o.pos[cur]!==undefined){const n=T.list.findIndex(c=>c.s>=o.pos[cur]-.1);if(n>=0){T.n=n;draw()}}
 };
 const close10=closeTrain;closeTrain=function(){if(trn.style.display=='flex'){const a=T.auto;tsave();close10();T.auto=a}else close10()};
+</script><style>
+#tcard span.w{color:var(--hl);text-decoration:underline}body.tk-color #tcard span.w{text-decoration:none}
+body.tk-box #tcard span.w{text-decoration:none;background:color-mix(in srgb,var(--hl) 28%,var(--card));border-radius:8px}
+</style>
+<script>
+setInterval(()=>{
+ if(trn.style.display!='flex'||!ready||pl.getPlayerState()!=1)return;const c=T.list[T.n];if(!c||!c.w)return;
+ const t=pl.getCurrentTime();let k=-1;while(c.w[k+1]<=t)k++;
+ document.querySelectorAll('#tcard>div:not([id]) span').forEach((s,n)=>s.classList.toggle('w',n==k));
+},100);
 </script></body></html>
