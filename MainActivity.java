@@ -11,6 +11,13 @@ import org.json.*;
 
 public class MainActivity extends Activity {
   android.speech.tts.TextToSpeech tts;
+  boolean uk;
+  float rate = 1;
+
+  void applyVoice() {
+    tts.setLanguage(uk ? Locale.UK : Locale.US);
+    tts.setSpeechRate(rate);
+  }
   WebView web;
 
   android.view.View full;
@@ -32,7 +39,7 @@ public class MainActivity extends Activity {
   @Override protected void onCreate(Bundle b) {
     super.onCreate(b);
     requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 1);
-    tts = new android.speech.tts.TextToSpeech(this, st -> { if (st == 0) tts.setLanguage(Locale.US); });
+    tts = new android.speech.tts.TextToSpeech(this, st -> { if (st == 0) applyVoice(); });
     WebView w = new WebView(this);
     web = w;
     String first = getIntent().getStringExtra(android.content.Intent.EXTRA_TEXT);
@@ -103,9 +110,11 @@ public class MainActivity extends Activity {
       @JavascriptInterface public void pickText() {
         startActivityForResult(new android.content.Intent("android.intent.action.OPEN_DOCUMENT").addCategory("android.intent.category.OPENABLE").setType("*/*"), 4);
       }
+      @JavascriptInterface public boolean hasVoice(boolean british) { return tts.isLanguageAvailable(british ? Locale.UK : Locale.US) >= 1; }
       @JavascriptInterface public void voice(boolean british, float rate) {
-        tts.setLanguage(british ? Locale.UK : Locale.US);
-        tts.setSpeechRate(rate);
+        uk = british;
+        MainActivity.this.rate = rate;
+        applyVoice();
       }
       @JavascriptInterface public void awake(boolean on) { w.post(() -> w.setKeepScreenOn(on)); }
       @JavascriptInterface public void hush() { tts.stop(); }
