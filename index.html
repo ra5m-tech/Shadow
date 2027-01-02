@@ -923,4 +923,78 @@ setInterval(()=>{
  const t=pl.getCurrentTime();let k=-1;while(c.w[k+1]<=t)k++;
  document.querySelectorAll('#tcard>div:not([id]) span').forEach((s,n)=>s.classList.toggle('w',n==k));
 },100);
+</script><style>
+#goal{font-size:13px;text-align:center;border:1px solid #8886;border-radius:12px;padding:4px;margin-top:6px}
+#lib .day{grid-column:1/-1;font-weight:bold;text-align:right;direction:rtl;padding:4px}
+#box .opt{display:block;width:100%;margin:6px 0;padding:12px;border:1px solid #8888;font-size:18px}#box .opt.good{background:#16a34a;color:#fff}#box .opt.bad{background:#dc2626;color:#fff}
+#box .big{font-size:calc(var(--en) + 6px);text-align:center;direction:ltr;margin:24px 0}#box .chart{display:flex;gap:6px;align-items:flex-end;height:120px;direction:ltr}#box .chart i{flex:1;background:var(--hl);border-radius:4px 4px 0 0;min-height:2px}
+</style>
+<script>
+KEYS.push('stats');
+const dkey=d=>new Date(Date.now()-d*864e5).toDateString();
+const stats=()=>load('stats')[0]||{};
+const goal=()=>st.goal||20;
+const streak=()=>{const s=stats();let n=0,d=s[dkey(0)]?0:1;while(s[dkey(d)]){n++;d++}return n};
+function bump(){const s=stats();s[dkey(0)]=(s[dkey(0)]||0)+1;save('stats',[s]);showGoal();if(s[dkey(0)]==goal()){toast.textContent='🎉 حققت هدف اليوم';toast.style.display='flex';setTimeout(()=>toast.style.display='none',3000)}}
+const gl=el('div');gl.id='goal';$('top').append(gl);
+function showGoal(){gl.textContent='🎯 اليوم '+(stats()[dkey(0)]||0)+' / '+goal()+'   🔥 '+streak()+' يوم'}
+const count9=count;count=function(n){const before=(load('day')[1]||[]).length;count9(n);if((load('day')[1]||[]).length>before)bump()};
+const mix=a=>[...a].sort(()=>Math.random()-.5);
+const page_=title=>{const x=open_();x.textContent='';const h=el('h2',title);h.className='ttl';x.append(h);return x};
+const opt=(x,t,f)=>{const b=btn(t,f);b.className='opt';x.append(b);return b};
+function choices(x,right,pool,next){
+ const all=mix([right,...mix([...new Set(pool.filter(p=>p&&p!=right))]).slice(0,3)]);let done=false;
+ all.forEach(t=>opt(x,t,b=>{if(done)return;done=true;b.classList.add(t==right?'good':'bad');[...x.querySelectorAll('.opt')].find(o=>o.textContent==right)?.classList.add('good');bump();opt(x,'التالي ←',next)}));
+}
+function quiz(listen){
+ const a=load('words').filter(w=>w.ar),x=page_(listen?'استمع واختر':'اختر المعنى');
+ if(a.length<4){x.append(el('p','احفظ 4 كلمات على الأقل مع ترجمتها'));return}
+ const w=mix(a)[0],q=el('p',listen?'🔊':w.en);q.className='big';x.append(q);q.onclick=()=>Android.say(w.en);
+ if(listen){Android.say(w.en);choices(x,w.en,a.map(v=>v.en),()=>quiz(true))}else choices(x,w.ar,a.map(v=>v.ar),()=>quiz(false));
+}
+function blank(){
+ const a=load('sents'),x=page_('املأ الفراغ'),words=[...new Set(a.flatMap(s=>s.en.split(/\s+/).map(norm)).filter(w=>w.length>3))];
+ if(words.length<4){x.append(el('p','احفظ بعض الجمل أولاً'));return}
+ const s=mix(a.filter(s=>s.en.split(/\s+/).some(w=>norm(w).length>3)))[0],w=mix(s.en.split(/\s+/).map(norm).filter(w=>w.length>3))[0];
+ const q=el('p',s.en.split(/\s+/).map(t=>norm(t)==w?'_____':t).join(' '));q.className='big';x.append(q,el('small',s.ar||''));choices(x,w,words,blank);
+}
+function order(){
+ const a=load('sents').filter(s=>{const n=s.en.split(/\s+/).length;return n>2&&n<15}),x=page_('رتب الجملة');
+ if(!a.length){x.append(el('p','احفظ جملاً قصيرة أولاً'));return}
+ const s=mix(a)[0],want=s.en.split(/\s+/),got=[],line_=el('p'),pool=el('div');line_.className='big';x.append(el('small',s.ar||''),line_,pool);
+ mix(want).forEach(w=>{const b=btn(w,()=>{if(w!=want[got.length]){b.style.outline='3px solid #dc2626';setTimeout(()=>b.style.outline='',500);return}got.push(w);b.remove();line_.textContent=got.join(' ');if(got.length==want.length){bump();Android.say(s.en);opt(x,'التالي ←',order)}});b.className='rb';pool.append(b)});
+}
+function reelS(n=0){
+ const a=load('sents'),x=page_('ريلز الجمل');if(!a.length){x.append(el('p','احفظ بعض الجمل أولاً'));return}
+ n=(n+a.length)%a.length;const s=a[n],q=el('p',s.en),ar=el('p',s.ar||'');q.className='big';ar.style.textAlign='center';
+ x.append(el('small',(n+1)+' / '+a.length+'  · اسحب للأعلى'),q,ar);opt(x,'🔊 استمع',()=>Android.say(s.en));opt(x,'التالي ↑',()=>{bump();reelS(n+1)});
+ let y=0;x.ontouchstart=e=>y=e.touches[0].clientY;x.ontouchend=e=>{const d=e.changedTouches[0].clientY-y;if(Math.abs(d)>80&&x.contains(q)){if(d<0)bump();reelS(n+(d<0?1:-1))}};Android.say(s.en);
+}
+function report(){
+ const x=page_('تقدمي'),s=stats(),c=el('div');c.className='chart';
+ for(let d=6;d>=0;d--){const i=el('i');i.style.height=Math.min(100,(s[dkey(d)]||0)/goal()*100)+'%';c.append(i)}
+ const l=el('label','الهدف اليومي '),sel=el('select');[10,20,30,50].forEach(n=>sel.add(new Option(n,n)));sel.value=goal();sel.onchange=()=>{st.goal=+sel.value;apply();showGoal();report()};l.append(sel);
+ x.append(el('p','آخر 7 أيام'),c,el('p','المجموع: '+Object.values(s).reduce((a,b)=>a+b,0)+' · كلمات: '+load('words').length+' · جمل: '+load('sents').length),l);
+}
+function hub(){const x=page_('التمارين');[['❓ اختر المعنى',()=>quiz(false)],['👂 استمع واختر',()=>quiz(true)],['✏️ املأ الفراغ',blank],['🔀 رتب الجملة',order],['🎞 ريلز الجمل',()=>reelS()],['🎴 مراجعة المفردات',review],['📊 تقدمي',report]].forEach(([t,f])=>opt(x,t,()=>{x.ontouchstart=x.ontouchend=null;f()}))}
+const hb=el('button','🏆');hb.id='tplay';hb.append(el('small','تمارين'));$('top').querySelector('.row').append(hb);
+hb.onclick=()=>{document.querySelectorAll('#top .row button').forEach(o=>o.classList.toggle('sel',o==hb));inReader=false;run++;qstop();$('box').ontouchstart=$('box').ontouchend=null;hub();$('box').style.top=$('top').offsetHeight+'px'};
+const open10=open_;open_=function(){const x=open10();x.ontouchstart=x.ontouchend=null;return x};
+// text import
+window.srt=t=>{$('tx').value=t;$('tx').dispatchEvent(new Event('input'));toast.textContent='تم استيراد الملف، اضغط تشغيل';toast.style.display='flex';setTimeout(()=>toast.style.display='none',3000)};
+const imp=el('div');imp.className='p';
+imp.append(btn('📋 لصق الرابط',()=>$('url').value=Android.paste()),btn('📋 لصق النص',()=>{$('tx').value=Android.paste();$('tx').dispatchEvent(new Event('input'))}),btn('📄 ملف SRT',()=>Android.pickText()));$('setup').append(imp);
+// voice
+const voice=()=>window.Android&&Android.voice(!!st.uk,st.vr||1);
+const settings11=settings;settings=function(){
+ settings11();const c=el('div');c.className='card';c.append(el('b','صوت النطق'));
+ const row=(name,key,opts)=>{const l=el('label',name),s=el('select');opts.forEach(([v,t])=>s.add(new Option(t,v)));s.value=st[key]??opts[0][0];s.onchange=()=>{st[key]=+s.value;apply();voice();Android.say('This is my voice')};l.append(s);c.append(l)};
+ row('اللهجة','uk',[[0,'أمريكية'],[1,'بريطانية']]);row('السرعة','vr',[[1,'عادية'],[.6,'بطيئة جداً'],[.8,'بطيئة'],[1.2,'سريعة']]);$('box').append(c);
+};
+// history by day + mastery
+const home11=home;home=function(){
+ home11();showGoal();const lib=$('lib'),list=load('lib').filter(v=>v.title.toLowerCase().includes($('q').value.toLowerCase())),ok=Object.keys((load('train')[0]||{}).ok||{});let last_='';
+ [...lib.children].forEach((d,n)=>{const v=list[n];if(!v)return;const m=ok.filter(k=>k.startsWith(v.id+'|')).length;if(m)d.append(el('small','✓ أتقنت '+m));if(folder&&d.style.display=='none')return;const a=ago(v.seen)||'سابقاً';if(a!=last_){last_=a;const h=el('div',a);h.className='day';lib.insertBefore(h,d)}});
+};
+voice();home();
 </script></body></html>

@@ -96,6 +96,17 @@ public class MainActivity extends Activity {
       }
       @JavascriptInterface public boolean speaking() { return tts.isSpeaking(); }
       @JavascriptInterface public String pendingLink() { String t = link; link = ""; return t; }
+      @JavascriptInterface public String paste() {
+        android.content.ClipData c = ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).getPrimaryClip();
+        return c == null || c.getItemCount() == 0 ? "" : String.valueOf(c.getItemAt(0).coerceToText(MainActivity.this));
+      }
+      @JavascriptInterface public void pickText() {
+        startActivityForResult(new android.content.Intent("android.intent.action.OPEN_DOCUMENT").addCategory("android.intent.category.OPENABLE").setType("*/*"), 4);
+      }
+      @JavascriptInterface public void voice(boolean british, float rate) {
+        tts.setLanguage(british ? Locale.UK : Locale.US);
+        tts.setSpeechRate(rate);
+      }
       @JavascriptInterface public void awake(boolean on) { w.post(() -> w.setKeepScreenOn(on)); }
       @JavascriptInterface public void hush() { tts.stop(); }
       @JavascriptInterface public void say(String word) { tts.speak(word, 0, null, "w"); }
@@ -114,6 +125,10 @@ public class MainActivity extends Activity {
     try {
       if (req == 2) {
         try (java.io.OutputStream o = getContentResolver().openOutputStream(d.getData(), "wt")) { o.write(pending.getBytes("UTF-8")); }
+      } else if (req == 4) {
+        try (Scanner sc = new Scanner(getContentResolver().openInputStream(d.getData()), "UTF-8")) {
+          web.evaluateJavascript("srt(" + JSONObject.quote(sc.useDelimiter("\\A").next()) + ")", null);
+        }
       } else if (req == 3) {
         try (Scanner sc = new Scanner(getContentResolver().openInputStream(d.getData()), "UTF-8")) {
           web.evaluateJavascript("restored(" + JSONObject.quote(sc.useDelimiter("\\A").next()) + ")", null);
